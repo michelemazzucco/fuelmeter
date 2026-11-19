@@ -106,7 +106,7 @@ function ReadingsPageInner() {
                     <TableCell className="tabular-nums">
                       {r.level_liters != null ? (
                         <span>
-                          {r.level_liters} L
+                          {Math.round(r.level_liters).toLocaleString()} L
                           {pct != null && (
                             <span className="ml-1 text-muted-foreground">({pct}%)</span>
                           )}
