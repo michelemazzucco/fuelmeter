@@ -713,6 +713,7 @@ export type Prediction = {
   fromHistory: boolean
   /** Set when boiler hours drove the aging from the last reading to today */
   boilerAdjusted: boolean
+  /** The last reading aged to today; null when the last reading is from today */
   estimatedLevelToday: number | null
   litersSinceReading: number | null
   boilerHoursSinceReading: number | null
@@ -834,8 +835,8 @@ export function computePrediction(
   const boilerAdjusted = measuredGapDays > 0
   const boilerFields = {
     boilerAdjusted,
-    estimatedLevelToday: boilerAdjusted ? currentLevel : null,
-    litersSinceReading: boilerAdjusted ? newest.level_liters! - currentLevel : null,
+    estimatedLevelToday: daysSinceLastReading > 0 ? currentLevel : null,
+    litersSinceReading: daysSinceLastReading > 0 ? newest.level_liters! - currentLevel : null,
     boilerHoursSinceReading: boilerAdjusted ? boilerHoursSinceReading : null,
   }
   const dateAfter = (days: number | null) => (days === null ? null : addDays(projectionStart, days))
