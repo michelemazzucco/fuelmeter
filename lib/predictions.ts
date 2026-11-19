@@ -718,6 +718,9 @@ export type Prediction = {
   boilerHoursSinceReading: number | null
   /** First day the forecast is at or below the low threshold; null when it already is */
   thresholdDate: Date | null
+  /** Run-out dates at +1σ and −1σ burn; null without a seasonal model or spread */
+  runOutEarly: Date | null
+  runOutLate: Date | null
 }
 
 const NEAR_TERM_DAYS = 30
@@ -772,6 +775,8 @@ export function computePrediction(
       litersSinceReading: null,
       boilerHoursSinceReading: null,
       thresholdDate: null,
+      runOutEarly: null,
+      runOutLate: null,
     }
   }
   const { segment, weights, recentDailyRate, blendedCalibratedRate, rateStdDev, fromHistory } =
@@ -868,6 +873,8 @@ export function computePrediction(
         lowThresholdLiters === undefined
           ? null
           : dateAfter(daysUntil(currentLevel, lowThresholdLiters, () => recentDailyRate)),
+      runOutEarly: null,
+      runOutLate: null,
     }
   }
 
@@ -930,5 +937,7 @@ export function computePrediction(
       lowThresholdLiters === undefined
         ? null
         : dateAfter(daysUntil(currentLevel, lowThresholdLiters, seasonalBurn(blendedCalibratedRate))),
+    runOutEarly: hasUncertainty ? dateAfter(daysUntil(currentLevel, 0, seasonalBurn(rateLow))) : null,
+    runOutLate: hasUncertainty ? dateAfter(daysUntil(currentLevel, 0, seasonalBurn(rateHigh))) : null,
   }
 }

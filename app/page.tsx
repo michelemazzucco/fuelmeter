@@ -108,15 +108,6 @@ export default function DashboardPage() {
       ? (latest.level_liters / config.capacity_liters) * 100
       : null;
 
-  // Derive the ±1σ run-out dates from the forecast.
-  const projected = prediction.forecastPoints.filter((p) => p.projected);
-  const earlyPoint = projected.find(
-    (p) => p.levelLow !== undefined && p.levelLow <= 0,
-  );
-  const latePoint = projected.find(
-    (p) => p.levelHigh !== undefined && p.levelHigh <= 0,
-  );
-
   return (
     <YearViewProvider
       levels={yearlyLevels}
@@ -133,8 +124,8 @@ export default function DashboardPage() {
                 hasEnoughData={prediction.hasEnoughData}
                 thresholdLiters={config.low_threshold_liters}
                 thresholdDate={prediction.thresholdDate}
-                runOutEarly={earlyPoint ? new Date(earlyPoint.date) : null}
-                runOutLate={latePoint ? new Date(latePoint.date) : null}
+                runOutEarly={prediction.runOutEarly}
+                runOutLate={prediction.runOutLate}
                 fromHistory={prediction.fromHistory}
                 sinceRefill={annual?.sinceRefill ?? null}
               />

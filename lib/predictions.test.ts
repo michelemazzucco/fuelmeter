@@ -58,3 +58,11 @@ it("dates the low threshold to the day, between the chart points around it", () 
 it("gives no low-threshold date when the level is already below it", () => {
   expect(computePrediction(readings, 1564, undefined, 1500).thresholdDate).toBeNull()
 })
+
+it("brackets the run-out date with the ±1σ run-out dates", () => {
+  const prediction = computePrediction(readings, 1564)
+  const runOut = prediction.runOutDate!.getTime()
+
+  expect(prediction.runOutEarly!.getTime()).toBeLessThan(runOut)
+  expect(prediction.runOutLate!.getTime()).toBeGreaterThan(runOut)
+})
