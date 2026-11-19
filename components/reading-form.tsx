@@ -1,7 +1,8 @@
 "use client"
 
-import { useState } from "react"
-import { addReading } from "@/lib/actions"
+import { useEffect, useState } from "react"
+import type { Reading } from "@/lib/types"
+import { addReading, getReadings } from "@/lib/actions"
 import { cmToLiters, TANK_MAX_CM } from "@/lib/tank-lookup"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -9,6 +10,9 @@ import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
 import { LoginWindow } from "@/components/login-window"
 import { format } from "date-fns"
+
+// Well above dip-stick noise, well below any delivery
+const REFILL_HINT_LITERS = 50
 
 interface ReadingFormProps {
   onSuccess: () => void
@@ -24,6 +28,21 @@ export function ReadingForm({ onSuccess, onCancel, readOnly }: ReadingFormProps)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loginOpen, setLoginOpen] = useState(false)
+  const [earlier, setEarlier] = useState<Reading[]>([])
+
+  useEffect(() => {
+    getReadings("desc").then(setEarlier)
+  }, [])
+
+  const liters = levelCm && !isNaN(parseFloat(levelCm)) ? cmToLiters(parseFloat(levelCm)) : null
+  const previous = earlier.find(
+    (r) => r.level_liters != null && new Date(r.recorded_at) < new Date(date)
+  )
+  const risesWithoutRefill =
+    !isRefill &&
+    liters != null &&
+    previous != null &&
+    liters - previous.level_liters! > REFILL_HINT_LITERS
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault()
@@ -102,12 +121,18 @@ export function ReadingForm({ onSuccess, onCancel, readOnly }: ReadingFormProps)
             required={!isRefill}
           />
           <p className="text-xs text-muted-foreground">
-            {levelCm && !isNaN(parseFloat(levelCm))
-              ? `≈ ${cmToLiters(parseFloat(levelCm))} L`
+            {liters != null
+              ? `≈ ${liters} L`
               : isRefill
               ? "Post-refill dip-stick reading, if available."
               : "Dip-stick or gauge reading in centimetres."}
           </p>
+          {risesWithoutRefill && (
+            <p className="text-xs">
+              Higher than the reading of {format(new Date(previous.recorded_at), "d MMM")} (
+              {Math.round(previous.level_liters!)} L). Tick Tank refill if the tank was filled.
+            </p>
+          )}
         </div>
 
         <div className="space-y-1.5">
