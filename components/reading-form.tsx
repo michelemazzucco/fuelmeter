@@ -2,7 +2,7 @@
 
 import { useState } from "react"
 import { addReading } from "@/lib/actions"
-import { cmToLiters } from "@/lib/tank-lookup"
+import { cmToLiters, TANK_MAX_CM } from "@/lib/tank-lookup"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
@@ -33,6 +33,10 @@ export function ReadingForm({ onSuccess, onCancel, readOnly }: ReadingFormProps)
     const cmNum = parseFloat(levelCm)
     if (!isRefill && (isNaN(cmNum) || cmNum <= 0)) {
       setError("Level must be a positive number.")
+      return
+    }
+    if (cmNum > TANK_MAX_CM) {
+      setError(`Level must be ${TANK_MAX_CM} cm or less, the depth of the tank.`)
       return
     }
     const hasCm = !isNaN(cmNum) && cmNum > 0
