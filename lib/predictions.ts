@@ -716,14 +716,31 @@ export type Prediction = {
   estimatedLevelToday: number | null
   litersSinceReading: number | null
   boilerHoursSinceReading: number | null
+  /** First day the forecast is at or below the low threshold; null when it already is */
+  thresholdDate: Date | null
 }
 
 const NEAR_TERM_DAYS = 30
+const MAX_DAYS = 3650 // 10-year safety cap
+
+/**
+ * Days until `burnOn` takes `level` down to `target`, counted day by day. The
+ * chart points are weeks apart, so a date read off them can be a month late.
+ */
+function daysUntil(level: number, target: number, burnOn: (day: number) => number): number | null {
+  if (level <= target) return null
+  for (let day = 0; day < MAX_DAYS; day++) {
+    level -= burnOn(day)
+    if (level <= target) return day + 1
+  }
+  return null
+}
 
 export function computePrediction(
   readings: Reading[],
   capacityLiters: number,
-  boiler?: BoilerContext
+  boiler?: BoilerContext,
+  lowThresholdLiters?: number
 ): Prediction {
   // Only readings with known liters are usable for prediction
   const withLiters = readings.filter((r) => r.level_liters != null)
@@ -754,6 +771,7 @@ export function computePrediction(
       estimatedLevelToday: null,
       litersSinceReading: null,
       boilerHoursSinceReading: null,
+      thresholdDate: null,
     }
   }
   const { segment, weights, recentDailyRate, blendedCalibratedRate, rateStdDev, fromHistory } =
@@ -815,6 +833,7 @@ export function computePrediction(
     litersSinceReading: boilerAdjusted ? newest.level_liters! - currentLevel : null,
     boilerHoursSinceReading: boilerAdjusted ? boilerHoursSinceReading : null,
   }
+  const dateAfter = (days: number | null) => (days === null ? null : addDays(projectionStart, days))
 
   if (weights === null) {
     // Flat-rate fallback: insufficient seasonal data
@@ -845,6 +864,10 @@ export function computePrediction(
       isSeasonal: false,
       fromHistory,
       ...boilerFields,
+      thresholdDate:
+        lowThresholdLiters === undefined
+          ? null
+          : dateAfter(daysUntil(currentLevel, lowThresholdLiters, () => recentDailyRate)),
     }
   }
 
@@ -856,6 +879,8 @@ export function computePrediction(
   const correctionOn = (day: number) =>
     1 + (correction - 1) * Math.max(0, 1 - day / NEAR_TERM_DAYS)
   const currentMonthWeight = weights[startDate.getMonth()] * correction
+  const seasonalBurn = (rate: number) => (day: number) =>
+    rate * weights[addDays(startDate, day).getMonth()] * correctionOn(day)
 
   // Step size targets ~12 projected chart points
   const flatDaysEstimate = Math.max(1, Math.floor(currentLevel / recentDailyRate))
@@ -872,7 +897,6 @@ export function computePrediction(
   let levelHigh = currentLevel
   let cursor = startDate
   let dayCount = 0
-  const MAX_DAYS = 3650 // 10-year safety cap
 
   while (level > 0 && dayCount < MAX_DAYS) {
     const w = weights[cursor.getMonth()] * correctionOn(dayCount)
@@ -902,5 +926,9 @@ export function computePrediction(
     isSeasonal: true,
     fromHistory,
     ...boilerFields,
+    thresholdDate:
+      lowThresholdLiters === undefined
+        ? null
+        : dateAfter(daysUntil(currentLevel, lowThresholdLiters, seasonalBurn(blendedCalibratedRate))),
   }
 }

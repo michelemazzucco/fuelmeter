@@ -42,3 +42,19 @@ it("averages the last 30 days", () => {
   const stats = computeConsumptionStats(readings)!
   expect(stats.last30DailyLiters).toBeGreaterThan(0)
 })
+
+it("dates the low threshold to the day, between the chart points around it", () => {
+  const prediction = computePrediction(readings, 1564, undefined, 150)
+  const projected = prediction.forecastPoints.filter((p) => p.projected)
+  const after = projected.find((p) => p.level <= 150)!
+  const before = projected[projected.indexOf(after) - 1]
+  const date = prediction.thresholdDate!.getTime()
+
+  expect(date).toBeGreaterThan(before.date)
+  expect(date).toBeLessThan(after.date)
+  expect(date).toBeLessThan(prediction.runOutDate!.getTime())
+})
+
+it("gives no low-threshold date when the level is already below it", () => {
+  expect(computePrediction(readings, 1564, undefined, 1500).thresholdDate).toBeNull()
+})

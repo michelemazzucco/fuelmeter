@@ -99,6 +99,7 @@ export default function DashboardPage() {
     readings,
     config.capacity_liters,
     boiler ?? undefined,
+    config.low_threshold_liters,
   );
   const annual = computeConsumptionStats(readings, boiler ?? undefined);
 
@@ -107,11 +108,8 @@ export default function DashboardPage() {
       ? (latest.level_liters / config.capacity_liters) * 100
       : null;
 
-  // Derive threshold-crossing and ±1σ run-out dates from the forecast.
+  // Derive the ±1σ run-out dates from the forecast.
   const projected = prediction.forecastPoints.filter((p) => p.projected);
-  const thresholdPoint = projected.find(
-    (p) => p.level <= config.low_threshold_liters,
-  );
   const earlyPoint = projected.find(
     (p) => p.levelLow !== undefined && p.levelLow <= 0,
   );
@@ -134,9 +132,7 @@ export default function DashboardPage() {
                 daysRemaining={prediction.daysRemaining}
                 hasEnoughData={prediction.hasEnoughData}
                 thresholdLiters={config.low_threshold_liters}
-                thresholdDate={
-                  thresholdPoint ? new Date(thresholdPoint.date) : null
-                }
+                thresholdDate={prediction.thresholdDate}
                 runOutEarly={earlyPoint ? new Date(earlyPoint.date) : null}
                 runOutLate={latePoint ? new Date(latePoint.date) : null}
                 fromHistory={prediction.fromHistory}
