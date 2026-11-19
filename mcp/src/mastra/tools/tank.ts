@@ -57,7 +57,7 @@ export const getTankStatus = createTool({
 export const getForecast = createTool({
   id: "get_forecast",
   description:
-    "Run-out forecast, identical to the dashboard: run-out date, days remaining, current daily burn in L/day, and how it was computed (seasonal monthly weights, boiler-hours adjustment, rate borrowed from past cycles). Set includePoints to also get the projected level curve in litres, with a pessimistic (levelLow, +1σ burn) and optimistic (levelHigh, −1σ burn) band.",
+    "Run-out forecast, identical to the dashboard: run-out date with its ±1σ window, the date the level reaches the low threshold (when to order more oil), days remaining, current daily burn in L/day, and how it was computed (seasonal monthly weights, boiler-hours adjustment, rate borrowed from past cycles). Set includePoints to also get the projected level curve in litres, with a pessimistic (levelLow, +1σ burn) and optimistic (levelHigh, −1σ burn) band.",
   mcp: readOnly,
   inputSchema: z.object({
     includePoints: z.boolean().default(false),
@@ -65,6 +65,9 @@ export const getForecast = createTool({
   outputSchema: z.object({
     hasEnoughData: z.boolean(),
     runOutDate: z.string().nullable(),
+    runOutEarly: z.string().nullable(),
+    runOutLate: z.string().nullable(),
+    lowThresholdDate: z.string().nullable(),
     daysRemaining: z.number().nullable(),
     dailyRateLiters: z.number().nullable(),
     isSeasonal: z.boolean(),
@@ -87,10 +90,13 @@ export const getForecast = createTool({
   }),
   execute: async ({ includePoints }) => {
     const { readings, config, boiler } = await loadModelInput()
-    const p = computePrediction(readings, config.capacity_liters, boiler)
+    const p = computePrediction(readings, config.capacity_liters, boiler, config.low_threshold_liters)
     return {
       hasEnoughData: p.hasEnoughData,
       runOutDate: p.runOutDate ? day(p.runOutDate) : null,
+      runOutEarly: p.runOutEarly ? day(p.runOutEarly) : null,
+      runOutLate: p.runOutLate ? day(p.runOutLate) : null,
+      lowThresholdDate: p.thresholdDate ? day(p.thresholdDate) : null,
       daysRemaining: p.daysRemaining,
       dailyRateLiters: p.dailyRateLiters,
       isSeasonal: p.isSeasonal,

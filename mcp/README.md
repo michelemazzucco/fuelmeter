@@ -9,7 +9,7 @@ It imports the models from `../lib` directly, so the numbers are the same as the
 | Tool | What it gives |
 |---|---|
 | `get_tank_status` | capacity, latest reading, level estimated for today, % full |
-| `get_forecast` | run-out date, days left, L/day, optional curve with the ±1σ band |
+| `get_forecast` | run-out date and its ±1σ window, low-threshold date, days left, L/day, optional curve |
 | `list_readings` | dip-stick readings, filter by date or refills |
 | `get_daily_levels` | estimated litres and burn per day in a range (max 400 days) |
 | `get_consumption_stats` | 12-month and 30-day average, lightest and heaviest day, since refill |
