@@ -5,6 +5,8 @@ import type { Reading } from "@/lib/types"
 import { getReadings, getTankConfig, deleteReading } from "@/lib/actions"
 import { Button } from "@/components/ui/button"
 import { READINGS_CHANGED_EVENT } from "@/components/add-record"
+import { MacWindow } from "@/components/mac-window"
+import { ReadingForm } from "@/components/reading-form"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -19,7 +21,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { LoadingLine } from "@/components/paper"
 import { useAuth } from "@/components/auth-provider"
 import { format } from "date-fns"
-import { Trash2 } from "lucide-react"
+import { Pencil, Trash2 } from "lucide-react"
 
 export default function ReadingsPage() {
   return (
@@ -34,6 +36,7 @@ function ReadingsPageInner() {
   const [readings, setReadings] = useState<Reading[]>([])
   const [loading, setLoading] = useState(true)
   const [deleteTarget, setDeleteTarget] = useState<string | null>(null)
+  const [editTarget, setEditTarget] = useState<Reading | null>(null)
   const [capacity, setCapacity] = useState<number>(1000)
 
   const loadReadings = useCallback(async () => {
@@ -82,7 +85,7 @@ function ReadingsPageInner() {
                 <TableHead className="h-8 uppercase text-foreground">Level (cm)</TableHead>
                 <TableHead className="h-8 uppercase text-foreground">Level (L)</TableHead>
                 <TableHead className="h-8 uppercase text-foreground">Notes</TableHead>
-                {isAuthenticated && <TableHead className="h-8 w-10" />}
+                {isAuthenticated && <TableHead className="h-8 w-16" />}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -120,15 +123,26 @@ function ReadingsPageInner() {
                     </TableCell>
                     {isAuthenticated && (
                       <TableCell>
-                        <Button
-                          size="icon-sm"
-                          variant="ghost"
-                          className="text-muted-foreground"
-                          onClick={() => setDeleteTarget(r.id)}
-                          aria-label="Delete reading"
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                        </Button>
+                        <div className="flex">
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            className="text-muted-foreground"
+                            onClick={() => setEditTarget(r)}
+                            aria-label="Edit reading"
+                          >
+                            <Pencil className="h-3.5 w-3.5" />
+                          </Button>
+                          <Button
+                            size="icon-sm"
+                            variant="ghost"
+                            className="text-muted-foreground"
+                            onClick={() => setDeleteTarget(r.id)}
+                            aria-label="Delete reading"
+                          >
+                            <Trash2 className="h-3.5 w-3.5" />
+                          </Button>
+                        </div>
                       </TableCell>
                     )}
                   </TableRow>
@@ -137,6 +151,25 @@ function ReadingsPageInner() {
             </TableBody>
         </Table>
       )}
+
+      <MacWindow
+        open={!!editTarget}
+        onOpenChange={(o) => !o && setEditTarget(null)}
+        title="Edit reading"
+        description="Fix the date, the level or the notes of this reading."
+      >
+        {editTarget && (
+          <ReadingForm
+            key={editTarget.id}
+            reading={editTarget}
+            onSuccess={() => {
+              setEditTarget(null)
+              window.dispatchEvent(new Event(READINGS_CHANGED_EVENT))
+            }}
+            onCancel={() => setEditTarget(null)}
+          />
+        )}
+      </MacWindow>
 
       <AlertDialog open={!!deleteTarget} onOpenChange={(o) => !o && setDeleteTarget(null)}>
         <AlertDialogContent>

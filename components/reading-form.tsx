@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react"
 import type { Reading } from "@/lib/types"
-import { addReading, getReadings } from "@/lib/actions"
+import { addReading, getReadings, updateReading } from "@/lib/actions"
 import { cmToLiters, TANK_MAX_CM } from "@/lib/tank-lookup"
 import { Button } from "@/components/ui/button"
 import { Input } from "@/components/ui/input"
@@ -15,16 +15,19 @@ import { format } from "date-fns"
 const REFILL_HINT_LITERS = 50
 
 interface ReadingFormProps {
+  reading?: Reading
   onSuccess: () => void
   onCancel: () => void
   readOnly?: boolean
 }
 
-export function ReadingForm({ onSuccess, onCancel, readOnly }: ReadingFormProps) {
-  const [date, setDate] = useState(format(new Date(), "yyyy-MM-dd'T'HH:mm"))
-  const [levelCm, setLevelCm] = useState("")
-  const [isRefill, setIsRefill] = useState(false)
-  const [notes, setNotes] = useState("")
+export function ReadingForm({ reading, onSuccess, onCancel, readOnly }: ReadingFormProps) {
+  const [date, setDate] = useState(
+    format(reading ? new Date(reading.recorded_at) : new Date(), "yyyy-MM-dd'T'HH:mm")
+  )
+  const [levelCm, setLevelCm] = useState(reading?.level_cm != null ? String(reading.level_cm) : "")
+  const [isRefill, setIsRefill] = useState(reading?.is_refill ?? false)
+  const [notes, setNotes] = useState(reading?.notes ?? "")
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [loginOpen, setLoginOpen] = useState(false)
@@ -34,9 +37,13 @@ export function ReadingForm({ onSuccess, onCancel, readOnly }: ReadingFormProps)
     getReadings("desc").then(setEarlier)
   }, [])
 
-  const liters = levelCm && !isNaN(parseFloat(levelCm)) ? cmToLiters(parseFloat(levelCm)) : null
+  // Early refills were logged in litres only; with no cm typed, they keep them
+  const keptLiters = reading?.level_cm == null ? (reading?.level_liters ?? null) : null
+  const liters =
+    levelCm && !isNaN(parseFloat(levelCm)) ? cmToLiters(parseFloat(levelCm)) : keptLiters
   const previous = earlier.find(
-    (r) => r.level_liters != null && new Date(r.recorded_at) < new Date(date)
+    (r) =>
+      r.id !== reading?.id && r.level_liters != null && new Date(r.recorded_at) < new Date(date)
   )
   const risesWithoutRefill =
     !isRefill &&
@@ -62,16 +69,17 @@ export function ReadingForm({ onSuccess, onCancel, readOnly }: ReadingFormProps)
 
     setSaving(true)
     try {
-      await addReading({
+      const input = {
         recorded_at: new Date(date).toISOString(),
         level_cm: hasCm ? cmNum : null,
-        level_liters: hasCm ? cmToLiters(cmNum) : null,
+        level_liters: hasCm ? cmToLiters(cmNum) : keptLiters,
         is_refill: isRefill,
         notes: notes.trim() || null,
-      })
+      }
+      await (reading ? updateReading(reading.id, input) : addReading(input))
       onSuccess()
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Failed to add reading.")
+      setError(err instanceof Error ? err.message : "Failed to save reading.")
       setSaving(false)
     }
   }
@@ -150,7 +158,7 @@ export function ReadingForm({ onSuccess, onCancel, readOnly }: ReadingFormProps)
 
         <div className="flex gap-2 pt-1">
           <Button type="submit" className="flex-1" disabled={saving || readOnly}>
-            {saving ? "Saving…" : "Add reading"}
+            {saving ? "Saving…" : reading ? "Save reading" : "Add reading"}
           </Button>
           <Button type="button" variant="outline" className="flex-1" onClick={onCancel}>
             Cancel
