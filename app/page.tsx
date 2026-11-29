@@ -199,22 +199,24 @@ export default function DashboardPage() {
                   profile in Settings to calculate litres.
                 </p>
               )}
-              <LeaderRow
-                label="LAST READING"
-                value={
-                  format(
-                    new Date(latest.recorded_at),
-                    "d MMM yyyy 'at' HH:mm",
-                  ) + (latest.notes ? ` · ${latest.notes}` : "")
-                }
-              />
-              {prediction.estimatedLevelToday != null &&
-                prediction.litersSinceReading != null && (
-                  <LeaderRow
-                    label="ESTIMATED TODAY"
-                    value={`~${Math.round(prediction.estimatedLevelToday)} L (−${Math.round(prediction.litersSinceReading)} L SINCE READING)`}
-                  />
-                )}
+              <div className="space-y-1">
+                <LeaderRow
+                  label="LAST READING"
+                  value={
+                    format(
+                      new Date(latest.recorded_at),
+                      "d MMM yyyy 'at' HH:mm",
+                    ) + (latest.notes ? ` · ${latest.notes}` : "")
+                  }
+                />
+                {prediction.estimatedLevelToday != null &&
+                  prediction.litersSinceReading != null && (
+                    <LeaderRow
+                      label="ESTIMATED TODAY"
+                      value={`~${Math.round(prediction.estimatedLevelToday)} L (−${Math.round(prediction.litersSinceReading)} L SINCE READING)`}
+                    />
+                  )}
+              </div>
             </div>
           ) : (
             <p className="text-muted-foreground">
