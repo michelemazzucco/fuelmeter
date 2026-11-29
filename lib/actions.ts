@@ -77,6 +77,32 @@ export async function addReading(input: {
   })
 }
 
+export async function updateReading(
+  id: string,
+  input: {
+    recorded_at: string
+    level_cm: number | null
+    level_liters: number | null
+    is_refill: boolean
+    notes: string | null
+  }
+): Promise<void> {
+  await assertAuthenticated()
+  await db.execute({
+    sql: `update readings
+          set recorded_at = ?, level_cm = ?, level_liters = ?, is_refill = ?, notes = ?
+          where id = ?`,
+    args: [
+      input.recorded_at,
+      input.level_cm,
+      input.level_liters,
+      input.is_refill ? 1 : 0,
+      input.notes,
+      id,
+    ],
+  })
+}
+
 export async function deleteReading(id: string): Promise<void> {
   await assertAuthenticated()
   await db.execute({ sql: "delete from readings where id = ?", args: [id] })

@@ -22,7 +22,7 @@ export function AppNav({ showMcp }: { showMcp: boolean }) {
 
   return (
     <header className="sticky top-0 z-40 bg-background">
-      <div className="flex max-w-5xl items-stretch gap-px px-2">
+      <div className="mx-auto flex max-w-5xl items-stretch gap-px px-2">
         <Link
           href="/"
           aria-label="Fuelmeter"

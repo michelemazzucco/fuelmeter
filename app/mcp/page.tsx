@@ -11,7 +11,7 @@ export const metadata: Metadata = {
 // Mirrors the tools in mcp/src/mastra/mcp.ts; that package is not importable from the app.
 const tools = [
   ["get_tank_status", "Capacity, latest reading, level estimated for today, % full"],
-  ["get_forecast", "Run-out date, days left, L/day, optional curve with the ±1σ band"],
+  ["get_forecast", "Run-out date and its ±1σ window, low-threshold date, days left, L/day, optional curve"],
   ["list_readings", "Dip-stick readings, filter by date or refills"],
   ["get_daily_levels", "Estimated litres and burn per day in a range"],
   ["get_consumption_stats", "12-month and 30-day average, lightest and heaviest day, since refill"],

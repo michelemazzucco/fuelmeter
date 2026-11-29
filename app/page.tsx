@@ -99,6 +99,7 @@ export default function DashboardPage() {
     readings,
     config.capacity_liters,
     boiler ?? undefined,
+    config.low_threshold_liters,
   );
   const annual = computeConsumptionStats(readings, boiler ?? undefined);
 
@@ -106,18 +107,6 @@ export default function DashboardPage() {
     latest?.level_liters != null
       ? (latest.level_liters / config.capacity_liters) * 100
       : null;
-
-  // Derive threshold-crossing and ±1σ run-out dates from the forecast.
-  const projected = prediction.forecastPoints.filter((p) => p.projected);
-  const thresholdPoint = projected.find(
-    (p) => p.level <= config.low_threshold_liters,
-  );
-  const earlyPoint = projected.find(
-    (p) => p.levelLow !== undefined && p.levelLow <= 0,
-  );
-  const latePoint = projected.find(
-    (p) => p.levelHigh !== undefined && p.levelHigh <= 0,
-  );
 
   return (
     <YearViewProvider
@@ -134,11 +123,9 @@ export default function DashboardPage() {
                 daysRemaining={prediction.daysRemaining}
                 hasEnoughData={prediction.hasEnoughData}
                 thresholdLiters={config.low_threshold_liters}
-                thresholdDate={
-                  thresholdPoint ? new Date(thresholdPoint.date) : null
-                }
-                runOutEarly={earlyPoint ? new Date(earlyPoint.date) : null}
-                runOutLate={latePoint ? new Date(latePoint.date) : null}
+                thresholdDate={prediction.thresholdDate}
+                runOutEarly={prediction.runOutEarly}
+                runOutLate={prediction.runOutLate}
                 fromHistory={prediction.fromHistory}
                 sinceRefill={annual?.sinceRefill ?? null}
               />
@@ -212,22 +199,25 @@ export default function DashboardPage() {
                   profile in Settings to calculate litres.
                 </p>
               )}
-              <LeaderRow
-                label="Last reading"
-                value={
-                  format(
-                    new Date(latest.recorded_at),
-                    "d MMM yyyy 'at' HH:mm",
-                  ) + (latest.notes ? ` · ${latest.notes}` : "")
-                }
-              />
-              {prediction.estimatedLevelToday != null &&
-                prediction.litersSinceReading != null && (
-                  <LeaderRow
-                    label="ESTIMATED TODAY"
-                    value={`~${Math.round(prediction.estimatedLevelToday)} L (−${Math.round(prediction.litersSinceReading)} L SINCE READING)`}
-                  />
-                )}
+              <div className="space-y-1">
+                <LeaderRow
+                  label="LAST READING"
+                  value={(
+                    format(
+                      new Date(latest.recorded_at),
+                      "d MMM yyyy 'at' HH:mm",
+                    ) + (latest.notes ? ` · ${latest.notes}` : "")
+                  ).toUpperCase()}
+                />
+                {latest.level_liters != null &&
+                  prediction.estimatedLevelToday != null &&
+                  prediction.litersSinceReading != null && (
+                    <LeaderRow
+                      label="ESTIMATED TODAY"
+                      value={`~${Math.round(prediction.estimatedLevelToday)} L (−${Math.round(prediction.litersSinceReading)} L SINCE READING)`}
+                    />
+                  )}
+              </div>
             </div>
           ) : (
             <p className="text-muted-foreground">
