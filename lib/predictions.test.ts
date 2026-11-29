@@ -66,3 +66,11 @@ it("brackets the run-out date with the ±1σ run-out dates", () => {
   expect(prediction.runOutEarly!.getTime()).toBeLessThan(runOut)
   expect(prediction.runOutLate!.getTime()).toBeGreaterThan(runOut)
 })
+
+it("puts a zero low threshold on the run-out day with a flat rate", () => {
+  const flat = [reading("2026-09-01", 1000, true), reading("2026-10-31", 880)]
+  const prediction = computePrediction(flat, 1564, undefined, 0)
+
+  expect(prediction.isSeasonal).toBe(false)
+  expect(prediction.thresholdDate).toEqual(prediction.runOutDate)
+})

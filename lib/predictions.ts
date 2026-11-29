@@ -871,9 +871,12 @@ export function computePrediction(
       fromHistory,
       ...boilerFields,
       thresholdDate:
-        lowThresholdLiters === undefined
+        lowThresholdLiters === undefined || currentLevel <= lowThresholdLiters
           ? null
-          : dateAfter(daysUntil(currentLevel, lowThresholdLiters, () => recentDailyRate)),
+          : addDays(
+              projectionStart,
+              Math.floor((currentLevel - lowThresholdLiters) / recentDailyRate)
+            ),
       runOutEarly: null,
       runOutLate: null,
     }
