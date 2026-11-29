@@ -209,7 +209,8 @@ export default function DashboardPage() {
                     ) + (latest.notes ? ` · ${latest.notes}` : "")
                   ).toUpperCase()}
                 />
-                {prediction.estimatedLevelToday != null &&
+                {latest.level_liters != null &&
+                  prediction.estimatedLevelToday != null &&
                   prediction.litersSinceReading != null && (
                     <LeaderRow
                       label="ESTIMATED TODAY"
