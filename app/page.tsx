@@ -200,7 +200,7 @@ export default function DashboardPage() {
                 </p>
               )}
               <LeaderRow
-                label="Last reading"
+                label="LAST READING"
                 value={
                   format(
                     new Date(latest.recorded_at),
