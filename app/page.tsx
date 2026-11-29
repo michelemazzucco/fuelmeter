@@ -202,12 +202,12 @@ export default function DashboardPage() {
               <div className="space-y-1">
                 <LeaderRow
                   label="LAST READING"
-                  value={
+                  value={(
                     format(
                       new Date(latest.recorded_at),
                       "d MMM yyyy 'at' HH:mm",
                     ) + (latest.notes ? ` · ${latest.notes}` : "")
-                  }
+                  ).toUpperCase()}
                 />
                 {prediction.estimatedLevelToday != null &&
                   prediction.litersSinceReading != null && (
