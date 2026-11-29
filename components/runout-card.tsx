@@ -1,6 +1,7 @@
 import { format } from "date-fns"
 import { cn } from "@/lib/utils"
 import { LeaderRow } from "@/components/paper"
+import { timeRangeLabel } from "@/components/consumption-chart"
 
 interface RunoutCardProps {
   runOutDate: Date | null
@@ -57,7 +58,7 @@ export function RunoutCard({
       {runOutEarly && runOutLate && (
         <LeaderRow
           label="CONFIDENCE ±1σ"
-          value={`${format(runOutEarly, "d MMM").toUpperCase()} – ${format(runOutLate, "d MMM").toUpperCase()}`}
+          value={timeRangeLabel({ from: runOutEarly.getTime(), to: runOutLate.getTime() })}
         />
       )}
       {sinceRefill && (
