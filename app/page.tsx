@@ -13,6 +13,7 @@ import {
   boilerDaysOf,
   boilerPeriodsOf,
   buildBoilerContext,
+  lastIntervalUse,
 } from "@/lib/heating";
 import { HeatingBox } from "@/components/heating-box";
 import { PaperBox, LeaderRow, LoadingLine } from "@/components/paper";
@@ -82,6 +83,11 @@ export default function DashboardPage() {
   );
   const boiler = useMemo(
     () => buildBoilerContext(readings, boilerDays),
+    [readings, boilerDays],
+  );
+
+  const intervalUse = useMemo(
+    () => lastIntervalUse(readings, boilerDays),
     [readings, boilerDays],
   );
 
@@ -240,6 +246,7 @@ export default function DashboardPage() {
             weeks={boilerPeriods.weeks}
             months={boilerPeriods.months}
             boiler={boiler}
+            intervalUse={intervalUse}
             prediction={prediction}
             lastSyncAt={lastSyncAt}
             className="order-3 lg:order-none"

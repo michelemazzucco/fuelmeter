@@ -1,7 +1,7 @@
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest"
 import { addDays, differenceInDays } from "date-fns"
 import type { Reading } from "./types"
-import { BURNER_LITERS_PER_HOUR, fitBoilerModel, publicBoilerHours, type BoilerContext } from "./heating"
+import { BURNER_LITERS_PER_HOUR, fitBoilerModel, lastIntervalUse, publicBoilerHours, type BoilerContext } from "./heating"
 import { computeDailyHistory, computePrediction, computeTrendModel, dayKey } from "./predictions"
 
 const BASE = 0.8
@@ -245,5 +245,41 @@ describe("publicBoilerHours", () => {
     expect(weeks.map((w) => w.start)).toEqual(["2026-10-26", "2026-11-02", "2026-11-09"])
     expect(weeks.at(-1)!.hours).toBe(14)
     expect(months).toEqual([{ start: "2026-11-01", hours: 30, days: 15 }])
+  })
+})
+
+describe("lastIntervalUse", () => {
+  const reading = (date: Date, liters: number, is_refill = false): Reading => ({
+    id: date.toISOString(),
+    recorded_at: date.toISOString(),
+    level_cm: null,
+    level_liters: liters,
+    is_refill,
+    notes: null,
+    created_at: date.toISOString(),
+  })
+  const hoursEachDay = (from: Date, days: number, hours: number) =>
+    Array.from({ length: days }, (_, d) => ({ day: dayKey(addDays(from, d)), hours }))
+
+  it("gives litres and boiler hours per day between the last two readings", () => {
+    const readings = [reading(day(2026, 10, 1), 1300), reading(day(2026, 11, 1), 1200), reading(day(2026, 12, 1), 1050)]
+    const use = lastIntervalUse(readings, hoursEachDay(day(2026, 10, 1), 61, 2))!
+
+    expect(use.days).toBe(30)
+    expect(use.litersPerDay).toBe(5)
+    expect(use.hoursPerDay).toBe(2)
+  })
+
+  it("skips an interval that ends in a refill", () => {
+    const readings = [reading(day(2026, 10, 1), 1300), reading(day(2026, 11, 1), 1200), reading(day(2026, 12, 1), 1500, true)]
+    const use = lastIntervalUse(readings, [])!
+
+    expect(use.to).toEqual(new Date(2026, 10, 1))
+    expect(use.litersPerDay).toBeCloseTo(100 / 31)
+  })
+
+  it("leaves out hours when Netatmo covers too few days of the interval", () => {
+    const readings = [reading(day(2026, 11, 1), 1200), reading(day(2026, 12, 1), 1050)]
+    expect(lastIntervalUse(readings, hoursEachDay(day(2026, 11, 20), 10, 3))!.hoursPerDay).toBeNull()
   })
 })

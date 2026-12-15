@@ -154,6 +154,46 @@ export function fitBoilerModel(
   }
 }
 
+export type IntervalUse = {
+  from: Date
+  to: Date
+  days: number
+  litersPerDay: number
+  hoursPerDay: number | null // null when Netatmo covers too few days of the interval
+}
+
+/**
+ * Measured use between the newest two readings with a level, skipping an
+ * interval that ends in a refill. Works without a boiler model.
+ */
+export function lastIntervalUse(readings: Reading[], boilerDays: BoilerDay[]): IntervalUse | null {
+  const sorted = readings
+    .filter((r) => r.level_liters != null)
+    .sort((a, b) => new Date(a.recorded_at).getTime() - new Date(b.recorded_at).getTime())
+  const hoursByDay = new Map(boilerDays.map((d) => [d.day, d.hours]))
+
+  for (let i = sorted.length - 1; i > 0; i--) {
+    const [prev, next] = [sorted[i - 1], sorted[i]]
+    const from = startOfDay(new Date(prev.recorded_at))
+    const to = startOfDay(new Date(next.recorded_at))
+    const days = differenceInDays(to, from)
+    const drop = prev.level_liters! - next.level_liters!
+    if (next.is_refill || days <= 0 || drop < 0) continue
+
+    let hours = 0
+    let covered = 0
+    for (let d = 0; d < days; d++) {
+      const h = hoursByDay.get(dayKey(addDays(from, d)))
+      if (h == null) continue
+      hours += h
+      covered++
+    }
+    const enough = covered / days >= MIN_COVERAGE || covered >= MIN_COVERED_DAYS
+    return { from, to, days, litersPerDay: drop / days, hoursPerDay: enough ? hours / covered : null }
+  }
+  return null
+}
+
 export const dailyBurn = (model: BoilerModel, hours: number) =>
   model.baseLitersPerDay + model.litersPerHour * hours
 
