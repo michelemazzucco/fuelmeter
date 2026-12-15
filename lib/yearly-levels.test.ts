@@ -1,5 +1,5 @@
 import { expect, it } from "vitest"
-import { computePeriodStats, type DayLevels } from "./yearly-levels"
+import { computePeriodStats, computeYearStats, cumulativeUse, type DayLevels } from "./yearly-levels"
 
 const levels = (entries: [number, number][]): DayLevels =>
   new Map(entries.map(([day, liters]) => [day, { liters, isReading: false }]))
@@ -56,4 +56,27 @@ it("orders the years latest first and does not ask a non-leap year for day 366",
   expect(years.map((y) => y.year)).toEqual([2025, 2024])
   expect(years[0]).toMatchObject({ rangeDays: 6, complete: true })
   expect(years[1]).toMatchObject({ rangeDays: 7, complete: true })
+})
+
+it("sums only drops into the cumulative use, so a refill does not lower it", () => {
+  const used = cumulativeUse(levels([...falling(1, 50, 600, 4), ...falling(51, 100, 1500, 4)]))
+
+  expect(used.get(1)).toBe(0)
+  expect(used.get(50)).toBe(49 * 4)
+  expect(used.get(51)).toBe(49 * 4)
+  expect(used.get(100)).toBe(98 * 4)
+})
+
+it("compares this year with the previous year's use by the same date, whatever the levels", () => {
+  // A partial refill this year leaves the tank lower, but it burns less
+  const byYear: [number, DayLevels][] = [
+    [2025, levels(falling(1, 365, 1500, 4))],
+    [2026, levels([...falling(1, 100, 700, 3), ...falling(101, 200, 1000, 3)])],
+  ]
+  const stats = computeYearStats(byYear)!
+
+  expect(stats.consumedYtd).toBe(198 * 3)
+  expect(stats.prevSameDate).toBe(199 * 4)
+  expect(stats.prevYearTotal).toBe(364 * 4)
+  expect(stats.vsPrevPct).toBeCloseTo(((198 * 3 - 199 * 4) / (199 * 4)) * 100)
 })

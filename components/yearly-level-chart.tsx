@@ -29,6 +29,7 @@ import {
 } from "@/components/chart-selection"
 import {
   computeYearStats,
+  cumulativeUse,
   dayOfYearLabel,
   dayRangeLabel,
   type PeriodStats,
@@ -103,15 +104,15 @@ const liters = (v: number) => `${Math.round(v)} L`
 function YearRows({ stats }: { stats: YearStats }) {
   return (
     <>
-      <LeaderRow label="THIS YEAR" value={liters(stats.consumedYtd)} />
-      {stats.prevYearTotal != null && (
-        <LeaderRow label="LAST YEAR" value={liters(stats.prevYearTotal)} />
+      <LeaderRow label={`USED ${stats.currentYear}`} value={liters(stats.consumedYtd)} />
+      {stats.prevSameDate != null && (
+        <LeaderRow label={`USED ${stats.prevYear}, SAME DATE`} value={liters(stats.prevSameDate)} />
       )}
       {stats.vsPrevPct != null && (
-        <LeaderRow label="USE, SAME PERIOD" value={signed(stats.vsPrevPct, "%")} />
+        <LeaderRow label={`${stats.currentYear} VS ${stats.prevYear}`} value={signed(stats.vsPrevPct, "%")} />
       )}
-      {stats.levelDiff != null && (
-        <LeaderRow label="LEVEL, SAME DAY" value={signed(stats.levelDiff, " L")} />
+      {stats.prevYearTotal != null && (
+        <LeaderRow label={`USED ${stats.prevYear}, FULL YEAR`} value={liters(stats.prevYearTotal)} />
       )}
     </>
   )
@@ -130,14 +131,6 @@ function SingleYearRows({ label, y }: { label: string; y: PeriodYear }) {
       <LeaderRow
         label="DAILY AVERAGE"
         value={y.dailyLiters != null ? `${y.dailyLiters.toFixed(1)} L` : "—"}
-      />
-      <LeaderRow
-        label="LEVEL, START → END"
-        value={
-          y.startLiters != null && y.endLiters != null
-            ? `${Math.round(y.startLiters)} → ${liters(y.endLiters)}`
-            : "—"
-        }
       />
       <LeaderRow label="DAYS" value={coverage(y)} />
     </>
@@ -263,7 +256,7 @@ const LevelLines = memo(function LevelLines({
                       className="inline-block h-2 w-2"
                       style={{ background: `var(--color-${name})` }}
                     />
-                    {year} · {value} L{suffix}
+                    {year} · {value} L USED{suffix}
                   </span>
                 )
               }}
@@ -321,18 +314,23 @@ export function YearlyLevelChart({ className }: { className?: string }) {
     const { byYear, projection } = levels
 
     const rows = new Map<number, ChartRow>()
+    const usedByYear = new Map<number, number>()
     for (const [year, days] of byYear) {
-      for (const [day, p] of days) {
+      let used = 0
+      for (const [day, total] of cumulativeUse(days)) {
         const row = rows.get(day) ?? { day }
-        row[`y${year}`] = Math.round(p.liters)
-        if (p.isReading) row[`r${year}`] = true
+        row[`y${year}`] = Math.round(total)
+        if (days.get(day)!.isReading) row[`r${year}`] = true
         rows.set(day, row)
+        used = total
       }
+      usedByYear.set(year, used)
     }
     if (projection) {
-      for (const [day, level] of projection.days) {
+      const used = usedByYear.get(projection.year) ?? 0
+      for (const [day, forecast] of projection.days) {
         const row = rows.get(day) ?? { day }
-        row[`p${projection.year}`] = Math.round(level)
+        row[`p${projection.year}`] = Math.round(used + forecast)
         rows.set(day, row)
       }
     }
@@ -422,7 +420,7 @@ export function YearlyLevelChart({ className }: { className?: string }) {
       </div>
       <div
         {...plot}
-        aria-label="Tank level by day of the year. Left and right arrows select and move a period, Shift with an arrow changes its end, Escape clears it."
+        aria-label="Oil used since 1 January, by day of the year. Left and right arrows select and move a period, Shift with an arrow changes its end, Escape clears it."
       >
         <LevelLines
           chartData={chartData}
