@@ -7,14 +7,14 @@ export type DayLevels = Map<number, { liters: number; isReading: boolean }>
 
 export type YearlyLevels = {
   byYear: [number, DayLevels][]
+  /** Litres the forecast burns from the last known day to each later day of its year. */
   projection: { year: number; days: Map<number, number> } | null
 }
 
 /**
  * `computeDailyHistory` sliced per calendar year for the day-of-year axis,
- * plus a forecast series running from the last known day to the run-out date,
- * clipped at 31 December — past that the day-of-year would wrap and draw back
- * over the same line.
+ * plus the forecast use from the last known day to 31 December. The use goes
+ * past a run-out: the tank is refilled, the house still burns oil.
  *
  * The forecast is kept out of `byYear` so it never reaches the year stats.
  */
@@ -34,14 +34,15 @@ export function computeDailyLevels(readings: Reading[], boiler?: BoilerContext):
   const last = history[history.length - 1]
   if (last && trend.calibratedRate != null) {
     const tailDays = differenceInDays(endOfYear(last.date), last.date)
-    const levels = projectLevels(last.liters, last.date, tailDays, {
+    // A start level the forecast cannot empty, so no day is clamped at zero
+    const start = trend.calibratedRate * Math.max(1, ...(trend.weights ?? [])) * (tailDays + 1)
+    const levels = projectLevels(start, last.date, tailDays, {
       weights: trend.weights,
       calibratedRate: trend.calibratedRate,
     })
     const days = new Map<number, number>()
     for (let d = 0; d <= tailDays; d++) {
-      days.set(getDayOfYear(addDays(last.date, d)), levels[d])
-      if (levels[d] <= 0) break
+      days.set(getDayOfYear(addDays(last.date, d)), start - levels[d])
     }
     projection = { year: last.date.getFullYear(), days }
   }
@@ -52,14 +53,27 @@ export function computeDailyLevels(readings: Reading[], boiler?: BoilerContext):
   }
 }
 
+/** Litres used from the first covered day up to each day (drops only, refill rises count 0). */
+export function cumulativeUse(days: DayLevels): Map<number, number> {
+  const sorted = [...days.keys()].sort((a, b) => a - b)
+  const result = new Map<number, number>()
+  let sum = 0
+  for (let i = 0; i < sorted.length; i++) {
+    if (i > 0) {
+      const drop = days.get(sorted[i - 1])!.liters - days.get(sorted[i])!.liters
+      if (drop > 0) sum += drop
+    }
+    result.set(sorted[i], sum)
+  }
+  return result
+}
+
 /** Litres consumed from the first covered day up to `throughDay` (drops only — refill rises don't count). */
 export function consumedThrough(days: DayLevels, throughDay: number): number {
-  const sorted = [...days.keys()].filter((d) => d <= throughDay).sort((a, b) => a - b)
   let sum = 0
-  for (let i = 0; i < sorted.length - 1; i++) {
-    const a = days.get(sorted[i])!.liters
-    const b = days.get(sorted[i + 1])!.liters
-    if (b < a) sum += a - b
+  for (const [day, used] of cumulativeUse(days)) {
+    if (day > throughDay) break
+    sum = used
   }
   return sum
 }
@@ -69,8 +83,9 @@ export type YearStats = {
   consumedYtd: number
   prevYear: number | null
   prevYearTotal: number | null
+  /** Litres the previous year used by the same day of the year. */
+  prevSameDate: number | null
   vsPrevPct: number | null
-  levelDiff: number | null
 }
 
 /** Current year vs previous year, compared over the same portion of the year. */
@@ -84,8 +99,8 @@ export function computeYearStats(byYear: [number, DayLevels][]): YearStats | nul
     consumedYtd: consumedThrough(curDays, curLast),
     prevYear: null,
     prevYearTotal: null,
+    prevSameDate: null,
     vsPrevPct: null,
-    levelDiff: null,
   }
 
   const prevEntry = byYear.find(([y]) => y === currentYear - 1)
@@ -98,16 +113,9 @@ export function computeYearStats(byYear: [number, DayLevels][]): YearStats | nul
   const through = Math.min(curLast, Math.max(...prevDays.keys()))
   const curSame = consumedThrough(curDays, through)
   const prevSame = consumedThrough(prevDays, through)
+  stats.prevSameDate = prevSame
   if (prevSame > 0) {
     stats.vsPrevPct = ((curSame - prevSame) / prevSame) * 100
-  }
-
-  // Tank level today vs the same day last year
-  const prevSameDay = [...prevDays.keys()]
-    .filter((d) => d <= curLast)
-    .sort((a, b) => b - a)[0]
-  if (prevSameDay !== undefined) {
-    stats.levelDiff = curDays.get(curLast)!.liters - prevDays.get(prevSameDay)!.liters
   }
 
   return stats

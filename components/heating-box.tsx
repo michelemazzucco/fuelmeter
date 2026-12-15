@@ -1,7 +1,7 @@
 import { format, getDaysInMonth } from "date-fns"
 import { PaperBox, LeaderRow } from "@/components/paper"
 import { BoilerHoursChart } from "@/components/boiler-hours-chart"
-import type { BoilerContext } from "@/lib/heating"
+import type { BoilerContext, IntervalUse } from "@/lib/heating"
 import type { Prediction } from "@/lib/predictions"
 import type { BoilerPeriod } from "@/lib/types"
 
@@ -15,6 +15,7 @@ export function HeatingBox({
   weeks,
   months,
   boiler,
+  intervalUse,
   prediction,
   lastSyncAt,
   className,
@@ -22,6 +23,7 @@ export function HeatingBox({
   weeks: BoilerPeriod[]
   months: BoilerPeriod[]
   boiler: BoilerContext | null
+  intervalUse: IntervalUse | null
   prediction: Prediction
   lastSyncAt: string | null
   className?: string
@@ -51,7 +53,14 @@ export function HeatingBox({
             label={`BOILER HOURS (${monthLabel})`}
             value={thisMonth != null ? `${Math.round(thisMonth)} H${vsLastYear}` : "—"}
           />
-          {!boiler && <LeaderRow label="LITRES PER BOILER HOUR" value="NOT ENOUGH DATA YET" />}
+          {intervalUse && (
+            <LeaderRow
+              label={`USE, ${format(intervalUse.from, "d MMM")} → ${format(intervalUse.to, "d MMM")}`.toUpperCase()}
+              value={`${round1(intervalUse.litersPerDay)} L / DAY${
+                intervalUse.hoursPerDay != null ? ` · ${round1(intervalUse.hoursPerDay)} H / DAY` : ""
+              }`}
+            />
+          )}
           {boiler && (
             <>
               <LeaderRow
