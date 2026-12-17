@@ -1,4 +1,5 @@
 import { Mastra } from "@mastra/core"
+import { MastraAuthProvider, getWebRequest, type MastraAuthRequest } from "@mastra/core/server"
 import { timingSafeEqual } from "node:crypto"
 import { fuelmeterServer } from "./mcp"
 
@@ -14,9 +15,25 @@ function keyMatches(given: string | undefined): boolean {
   return a.length === b.length && timingSafeEqual(a, b)
 }
 
+type KeyHolder = { id: string; isAdmin: true }
+
+// Without a server auth of its own, the Mastra platform installs its own, which turns away MCP_KEY
+class McpKeyAuth extends MastraAuthProvider<KeyHolder> {
+  async authenticateToken(token: string, request: MastraAuthRequest): Promise<KeyHolder | null> {
+    const url = getWebRequest(request)?.url
+    const fromQuery = url ? new URL(url).searchParams.get("key") : null
+    return keyMatches(fromQuery ?? token) ? { id: "mcp-key", isAdmin: true } : null
+  }
+
+  authorizeUser(): boolean {
+    return true
+  }
+}
+
 export const mastra = new Mastra({
   mcpServers: { fuelmeter: fuelmeterServer },
   server: {
+    auth: new McpKeyAuth(),
     middleware: [
       {
         path: "/api/*",
