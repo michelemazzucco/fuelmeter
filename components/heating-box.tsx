@@ -13,6 +13,7 @@ const monthOf = (months: BoilerPeriod[], date: Date) =>
 
 export function HeatingBox({
   weeks,
+  expectedWeeks,
   months,
   boiler,
   intervalUse,
@@ -21,6 +22,7 @@ export function HeatingBox({
   className,
 }: {
   weeks: BoilerPeriod[]
+  expectedWeeks: BoilerPeriod[]
   months: BoilerPeriod[]
   boiler: BoilerContext | null
   intervalUse: IntervalUse | null
@@ -33,7 +35,7 @@ export function HeatingBox({
   const thisPeriod = monthOf(months, today)
   const thisMonth = thisPeriod?.hours ?? null
   // Monthly totals only, so last year's month is prorated to the days this
-  // month has data for (anonymous totals stop at the last finished week)
+  // month has data for
   const lastYearDate = new Date(today.getFullYear() - 1, today.getMonth(), 1)
   const lastYearMonth = monthOf(months, lastYearDate)?.hours ?? null
   const lastYear =
@@ -92,7 +94,13 @@ export function HeatingBox({
             />
           )}
         </div>
-        <BoilerHoursChart weeks={weeks} className="h-40 w-full" />
+        <BoilerHoursChart weeks={weeks} expectedWeeks={expectedWeeks} className="h-40 w-full" />
+        {expectedWeeks.length > 0 && (
+          <p className="flex items-center gap-1.5 text-xs uppercase text-muted-foreground">
+            <span aria-hidden className="h-0.5 w-2 bg-chart-1" />
+            Expected for the weather · only you see this
+          </p>
+        )}
       </div>
     </PaperBox>
   )

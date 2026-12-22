@@ -91,18 +91,18 @@ function observations(
   return result
 }
 
-/** Least squares for drop = base·days + k·hours (no intercept). */
-function fitTwoTerm(obs: Observation[]): { base: number; k: number } | null {
+/** Least squares for drop = base·days + k·driver (no intercept). */
+export function fitTwoTerm(obs: { drop: number; days: number; driver: number }[]): { base: number; k: number } | null {
   let dd = 0, dh = 0, hh = 0, yd = 0, yh = 0
   for (const o of obs) {
     dd += o.days * o.days
-    dh += o.days * o.hours
-    hh += o.hours * o.hours
+    dh += o.days * o.driver
+    hh += o.driver * o.driver
     yd += o.drop * o.days
-    yh += o.drop * o.hours
+    yh += o.drop * o.driver
   }
   const det = dd * hh - dh * dh
-  // Near-collinear days and hours (every interval equally cold) cannot separate the two terms
+  // Near-collinear days and driver (every interval equally cold) cannot separate the two terms
   if (dd === 0 || hh === 0 || det / (dd * hh) < 0.05) return null
   return { base: (yd * hh - yh * dh) / det, k: (yh * dd - yd * dh) / det }
 }
@@ -133,7 +133,7 @@ export function fitBoilerModel(
   const full = obs.filter((o) => o.full)
   const fullHours = full.reduce((s, o) => s + o.hours, 0)
   if (full.length >= MIN_FIT_INTERVALS && fullHours >= MIN_FIT_HOURS) {
-    const raw = fitTwoTerm(full)
+    const raw = fitTwoTerm(full.map((o) => ({ ...o, driver: o.hours })))
     const fit = raw && capLitersPerHour(full, raw.base, raw.k)
     if (fit && fit.base >= 0 && fit.k > 0) {
       return { baseLitersPerDay: fit.base, litersPerHour: fit.k, intervals: full.length, fitted: true }
@@ -262,7 +262,7 @@ export function aggregateBoilerDays(days: BoilerDay[]) {
 }
 
 /**
- * Totals for anonymous viewers. The week in progress is left out: its total
+ * Totals for the MCP, whose key travels in the URL. The week in progress is left out: its total
  * grows with every sync, so watching it would show day by day whether anyone
  * is heating the house. `today` is `yyyy-MM-dd` in the home timezone.
  */
@@ -272,7 +272,7 @@ export function publicBoilerHours(days: BoilerDay[], today: string) {
 }
 
 /**
- * Daily input for the model. Anonymous viewers only have weekly totals, so each
+ * Daily input for the model. The MCP only has weekly totals, so each
  * week is spread evenly over its first `days` days (the current week has data
  * only up to today).
  */

@@ -27,8 +27,8 @@ export type BoilerPeriod = {
 }
 
 /**
- * Daily values only reach a logged-in viewer: day-by-day boiler use shows
- * when the house is empty. Anonymous viewers get weekly and monthly totals.
+ * Boiler use shows when the house is empty, so the dashboard has it only for a
+ * logged-in viewer (daily values). The MCP gets weekly and monthly totals.
  */
 export type BoilerHours =
   | { resolution: "day"; days: BoilerDay[] }
@@ -39,4 +39,9 @@ export type BoilerSyncStatus = {
   added: number
   lastSyncAt: string | null
   error?: string
+}
+
+export type OutdoorDay = {
+  day: string   // yyyy-MM-dd
+  meanC: number // mean outdoor temperature
 }

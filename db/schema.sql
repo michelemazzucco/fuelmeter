@@ -43,3 +43,19 @@ create table if not exists boiler_daily (
   boiler_on_seconds integer not null,
   fetched_at        text default current_timestamp
 );
+
+-- Daily mean outdoor temperature
+create table if not exists outdoor_daily (
+  day        text primary key,  -- yyyy-MM-dd, solar time (UTC+1)
+  mean_c     real not null,
+  source     text not null,     -- 'arpav' = regional weather service
+  fetched_at text default current_timestamp
+);
+
+-- Claimed before each ARPAV request, so page loads reach it at most once a day (single row)
+create table if not exists outdoor_sync (
+  id              integer primary key check (id = 1),
+  last_attempt_at text
+);
+
+insert into outdoor_sync (id) values (1) on conflict(id) do nothing;

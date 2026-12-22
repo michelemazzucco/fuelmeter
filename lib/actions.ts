@@ -2,8 +2,9 @@
 
 import { cookies } from "next/headers"
 import { db } from "./db"
-import type { BoilerDay, BoilerHours, BoilerSyncStatus, Reading, TankConfig } from "./types"
-import { publicBoilerHours } from "./heating"
+import type { BoilerDay, BoilerHours, BoilerPeriod, BoilerSyncStatus, Reading, TankConfig } from "./types"
+import { OUTDOOR_SOURCE, fetchArpavDays } from "./arpav"
+import { expectedBoilerWeeks } from "./weather"
 import { mapConfig, mapReading, type Row } from "./rows"
 import { fetchBoilerDays, getAuthRow, isNetatmoConfigured } from "./netatmo"
 import {
@@ -147,10 +148,14 @@ const RETRY_INTERVAL_MS = 30 * 60 * 1000
 const REFETCH_DAYS = 2
 
 /**
+ * Empty for anonymous visitors: a week with almost no heating in winter shows
+ * that nobody is home.
+ *
  * Never throws: a database without the boiler tables (not yet migrated) must
  * not keep the dashboard from loading.
  */
 export async function getBoilerHours(): Promise<BoilerHours> {
+  if (!(await isAuthenticated())) return { resolution: "day", days: [] }
   let days: BoilerDay[]
   try {
     const result = await db.execute(
@@ -164,18 +169,7 @@ export async function getBoilerHours(): Promise<BoilerHours> {
     console.error("Reading boiler_daily failed — run pnpm db:migrate?", e)
     days = []
   }
-  if (await isAuthenticated()) return { resolution: "day", days }
-  return { resolution: "week", ...publicBoilerHours(days, await homeToday()) }
-}
-
-async function homeToday(): Promise<string> {
-  let timezone = "UTC"
-  try {
-    timezone = (await getAuthRow())?.timezone ?? timezone
-  } catch {
-    // No netatmo_auth table yet: UTC is close enough to find the current week
-  }
-  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
+  return { resolution: "day", days }
 }
 
 /**
@@ -246,5 +240,83 @@ export async function syncBoilerHours(): Promise<BoilerSyncStatus> {
       lastSyncAt,
       error: e instanceof Error ? e.message : "Netatmo sync failed",
     }
+  }
+}
+
+const OUTDOOR_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
+// ARPAV can still correct recent values when it validates them
+const OUTDOOR_REFETCH_DAYS = 14
+
+/**
+ * Adds the newest ARPAV days to outdoor_daily. Never throws.
+ * Open to anonymous visitors: the data is public, and the claim on
+ * outdoor_sync lets one request a day through, failed ones included. An empty
+ * table is left to `pnpm weather:backfill`, which is too slow for a page load.
+ */
+export async function syncOutdoorDays(): Promise<void> {
+  const sensorId = process.env.ARPAV_SENSOR_ID
+  if (!sensorId) return
+  try {
+    const latest = await db.execute("select max(day) as day from outdoor_daily")
+    const latestDay = latest.rows[0]?.day as string | null
+    if (!latestDay) return
+
+    const now = Date.now()
+    const claim = await db.execute({
+      sql: `update outdoor_sync set last_attempt_at = ?
+            where id = 1 and (last_attempt_at is null or last_attempt_at < ?)`,
+      args: [new Date(now).toISOString(), new Date(now - OUTDOOR_SYNC_INTERVAL_MS).toISOString()],
+    })
+    if (claim.rowsAffected === 0) return
+
+    const start = new Date(`${latestDay}T00:00:00Z`)
+    start.setUTCDate(start.getUTCDate() - OUTDOOR_REFETCH_DAYS)
+    const from = start.toISOString().slice(0, 10)
+    const to = new Date(now).toISOString().slice(0, 10)
+    const ranges: [string, string][] = []
+    for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year++) {
+      ranges.push([
+        from > `${year}-01-01` ? from : `${year}-01-01`,
+        to < `${year}-12-31` ? to : `${year}-12-31`,
+      ])
+    }
+    const days = (await Promise.all(ranges.map(([a, b]) => fetchArpavDays(sensorId, a, b)))).flat()
+    if (days.length === 0) return
+
+    await db.batch(
+      days.map(({ day, meanC }) => ({
+        sql: `insert into outdoor_daily (day, mean_c, source, fetched_at) values (?, ?, ?, ?)
+              on conflict(day) do update set
+                mean_c = excluded.mean_c,
+                source = excluded.source,
+                fetched_at = excluded.fetched_at`,
+        args: [day, meanC, OUTDOOR_SOURCE, new Date(now).toISOString()],
+      })),
+      "write"
+    )
+  } catch (e) {
+    console.error("ARPAV sync failed", e)
+  }
+}
+
+/**
+ * Boiler hours each week would need at its outdoor temperature. Only for a
+ * logged-in user: against the real hours they point out the weeks nobody was
+ * home. The temperatures stay on the server, because they identify the station.
+ */
+export async function getExpectedBoilerWeeks(): Promise<BoilerPeriod[]> {
+  if (!(await isAuthenticated())) return []
+  try {
+    const [boiler, outdoor] = await Promise.all([
+      db.execute("select day, boiler_on_seconds from boiler_daily"),
+      db.execute("select day, mean_c from outdoor_daily"),
+    ])
+    return expectedBoilerWeeks(
+      boiler.rows.map((r) => ({ day: r.day as string, hours: (r.boiler_on_seconds as number) / 3600 })),
+      outdoor.rows.map((r) => ({ day: r.day as string, meanC: r.mean_c as number }))
+    )
+  } catch (e) {
+    console.error("Expected boiler hours failed — run pnpm db:migrate?", e)
+    return []
   }
 }
