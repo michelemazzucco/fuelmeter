@@ -2,7 +2,7 @@ import { createClient, type Client } from "@libsql/client"
 import { format } from "date-fns"
 import { publicBoilerHours } from "../../../lib/heating"
 import { mapConfig, mapReading, type Row } from "../../../lib/rows"
-import type { BoilerHours, Reading, TankConfig } from "../../../lib/types"
+import type { BoilerHours, OutdoorDay, Reading, TankConfig } from "../../../lib/types"
 
 let client: Client | undefined
 
@@ -40,4 +40,14 @@ export async function loadBoilerHours(): Promise<Extract<BoilerHours, { resoluti
     days = rows.map((r) => ({ day: r.day as string, hours: (r.boiler_on_seconds as number) / 3600 }))
   } catch {}
   return { resolution: "week", ...publicBoilerHours(days, format(new Date(), "yyyy-MM-dd")) }
+}
+
+/** Empty when the temperature table does not exist yet. */
+export async function loadOutdoorDays(): Promise<OutdoorDay[]> {
+  try {
+    const { rows } = await db().execute("select day, mean_c from outdoor_daily order by day asc")
+    return rows.map((r) => ({ day: r.day as string, meanC: r.mean_c as number }))
+  } catch {
+    return []
+  }
 }

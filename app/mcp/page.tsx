@@ -19,6 +19,7 @@ const tools = [
   ["get_seasonal_weights", "Monthly weights and the season-independent L/day"],
   ["get_boiler_hours", "Boiler-on hours per week or month"],
   ["get_boiler_model", "Base L/day without heating and litres per boiler hour (capped at the burner flow)"],
+  ["compare_weather", "Change in use against an earlier year, split into weather and other causes"],
   ["convert_cm_to_liters", "Dip-stick cm to litres"],
 ]
 
@@ -27,6 +28,7 @@ const prompts = [
   "When do I need to order more?",
   "How did this winter compare to last year?",
   "How many litres does one hour of heating burn?",
+  "Am I using less oil, or is it just a warmer winter?",
 ]
 
 export default function McpPage() {
