@@ -3,6 +3,7 @@
 import { cookies } from "next/headers"
 import { db } from "./db"
 import type { BoilerDay, BoilerHours, BoilerSyncStatus, Reading, TankConfig } from "./types"
+import { OUTDOOR_SOURCE, fetchArpavDays } from "./arpav"
 import { mapConfig, mapReading, type Row } from "./rows"
 import { fetchBoilerDays, getAuthRow, isNetatmoConfigured } from "./netatmo"
 import {
@@ -238,5 +239,61 @@ export async function syncBoilerHours(): Promise<BoilerSyncStatus> {
       lastSyncAt,
       error: e instanceof Error ? e.message : "Netatmo sync failed",
     }
+  }
+}
+
+const OUTDOOR_SYNC_INTERVAL_MS = 24 * 60 * 60 * 1000
+// ARPAV can still correct recent values when it validates them
+const OUTDOOR_REFETCH_DAYS = 14
+
+/**
+ * Adds the newest ARPAV days to outdoor_daily. Never throws.
+ * Open to anonymous visitors: the data is public, and the claim on
+ * outdoor_sync lets one request a day through, failed ones included. An empty
+ * table is left to `pnpm weather:backfill`, which is too slow for a page load.
+ */
+export async function syncOutdoorDays(): Promise<void> {
+  const sensorId = process.env.ARPAV_SENSOR_ID
+  if (!sensorId) return
+  try {
+    const latest = await db.execute("select max(day) as day from outdoor_daily")
+    const latestDay = latest.rows[0]?.day as string | null
+    if (!latestDay) return
+
+    const now = Date.now()
+    const claim = await db.execute({
+      sql: `update outdoor_sync set last_attempt_at = ?
+            where id = 1 and (last_attempt_at is null or last_attempt_at < ?)`,
+      args: [new Date(now).toISOString(), new Date(now - OUTDOOR_SYNC_INTERVAL_MS).toISOString()],
+    })
+    if (claim.rowsAffected === 0) return
+
+    const start = new Date(`${latestDay}T00:00:00Z`)
+    start.setUTCDate(start.getUTCDate() - OUTDOOR_REFETCH_DAYS)
+    const from = start.toISOString().slice(0, 10)
+    const to = new Date(now).toISOString().slice(0, 10)
+    const ranges: [string, string][] = []
+    for (let year = Number(from.slice(0, 4)); year <= Number(to.slice(0, 4)); year++) {
+      ranges.push([
+        from > `${year}-01-01` ? from : `${year}-01-01`,
+        to < `${year}-12-31` ? to : `${year}-12-31`,
+      ])
+    }
+    const days = (await Promise.all(ranges.map(([a, b]) => fetchArpavDays(sensorId, a, b)))).flat()
+    if (days.length === 0) return
+
+    await db.batch(
+      days.map(({ day, meanC }) => ({
+        sql: `insert into outdoor_daily (day, mean_c, source, fetched_at) values (?, ?, ?, ?)
+              on conflict(day) do update set
+                mean_c = excluded.mean_c,
+                source = excluded.source,
+                fetched_at = excluded.fetched_at`,
+        args: [day, meanC, OUTDOOR_SOURCE, new Date(now).toISOString()],
+      })),
+      "write"
+    )
+  } catch (e) {
+    console.error("ARPAV sync failed", e)
   }
 }

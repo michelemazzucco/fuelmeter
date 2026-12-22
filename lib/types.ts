@@ -40,3 +40,8 @@ export type BoilerSyncStatus = {
   lastSyncAt: string | null
   error?: string
 }
+
+export type OutdoorDay = {
+  day: string   // yyyy-MM-dd
+  meanC: number // mean outdoor temperature
+}
