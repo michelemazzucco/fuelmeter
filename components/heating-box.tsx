@@ -13,6 +13,7 @@ const monthOf = (months: BoilerPeriod[], date: Date) =>
 
 export function HeatingBox({
   weeks,
+  expectedWeeks,
   months,
   boiler,
   intervalUse,
@@ -21,6 +22,7 @@ export function HeatingBox({
   className,
 }: {
   weeks: BoilerPeriod[]
+  expectedWeeks: BoilerPeriod[]
   months: BoilerPeriod[]
   boiler: BoilerContext | null
   intervalUse: IntervalUse | null
@@ -92,7 +94,13 @@ export function HeatingBox({
             />
           )}
         </div>
-        <BoilerHoursChart weeks={weeks} className="h-40 w-full" />
+        <BoilerHoursChart weeks={weeks} expectedWeeks={expectedWeeks} className="h-40 w-full" />
+        {expectedWeeks.length > 0 && (
+          <p className="flex items-center gap-1.5 text-xs uppercase text-muted-foreground">
+            <span aria-hidden className="h-0.5 w-2 bg-chart-1" />
+            Expected for the weather · only you see this
+          </p>
+        )}
       </div>
     </PaperBox>
   )

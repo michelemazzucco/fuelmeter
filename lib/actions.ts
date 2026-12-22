@@ -2,8 +2,9 @@
 
 import { cookies } from "next/headers"
 import { db } from "./db"
-import type { BoilerDay, BoilerHours, BoilerSyncStatus, Reading, TankConfig } from "./types"
+import type { BoilerDay, BoilerHours, BoilerPeriod, BoilerSyncStatus, Reading, TankConfig } from "./types"
 import { OUTDOOR_SOURCE, fetchArpavDays } from "./arpav"
+import { expectedBoilerWeeks } from "./weather"
 import { mapConfig, mapReading, type Row } from "./rows"
 import { fetchBoilerDays, getAuthRow, isNetatmoConfigured } from "./netatmo"
 import {
@@ -295,5 +296,27 @@ export async function syncOutdoorDays(): Promise<void> {
     )
   } catch (e) {
     console.error("ARPAV sync failed", e)
+  }
+}
+
+/**
+ * Boiler hours each week would need at its outdoor temperature. Only for a
+ * logged-in user: against the real hours they point out the weeks nobody was
+ * home. The temperatures stay on the server, because they identify the station.
+ */
+export async function getExpectedBoilerWeeks(): Promise<BoilerPeriod[]> {
+  if (!(await isAuthenticated())) return []
+  try {
+    const [boiler, outdoor] = await Promise.all([
+      db.execute("select day, boiler_on_seconds from boiler_daily"),
+      db.execute("select day, mean_c from outdoor_daily"),
+    ])
+    return expectedBoilerWeeks(
+      boiler.rows.map((r) => ({ day: r.day as string, hours: (r.boiler_on_seconds as number) / 3600 })),
+      outdoor.rows.map((r) => ({ day: r.day as string, meanC: r.mean_c as number }))
+    )
+  } catch (e) {
+    console.error("Expected boiler hours failed — run pnpm db:migrate?", e)
+    return []
   }
 }

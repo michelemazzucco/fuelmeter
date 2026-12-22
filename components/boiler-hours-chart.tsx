@@ -1,7 +1,7 @@
 "use client"
 
 import { useMemo } from "react"
-import { BarChart, Bar, XAxis, YAxis, CartesianGrid } from "recharts"
+import { ComposedChart, Bar, Line, XAxis, YAxis, CartesianGrid } from "recharts"
 import { addWeeks, format, startOfWeek } from "date-fns"
 import {
   ChartConfig,
@@ -18,25 +18,57 @@ const chartConfig = {
     label: "Boiler hours",
     color: "var(--foreground)",
   },
+  expected: {
+    label: "Expected for the weather",
+    color: "var(--chart-1)",
+  },
 } satisfies ChartConfig
 
-/** Boiler-on hours per week for the last 52 weeks, current week included. */
+const MARK_WIDTH = 8
+
+function ExpectedMark({ cx, cy, value }: { cx?: number; cy?: number; value?: number | null }) {
+  if (cx == null || cy == null || value == null) return null
+  return (
+    <rect
+      x={cx - MARK_WIDTH / 2}
+      y={cy - 1.5}
+      width={MARK_WIDTH}
+      height={3}
+      fill="var(--color-expected)"
+      stroke="var(--background)"
+      strokeWidth={1}
+    />
+  )
+}
+
+/**
+ * Boiler-on hours per week for the last 52 weeks, current week included, with
+ * a mark at the hours the outdoor temperature calls for (logged-in only).
+ */
 export function BoilerHoursChart({
   weeks: boilerWeeks,
+  expectedWeeks,
   className,
 }: {
   weeks: BoilerPeriod[]
+  expectedWeeks: BoilerPeriod[]
   className?: string
 }) {
   const data = useMemo(() => {
     const firstWeek = addWeeks(startOfWeek(new Date(), { weekStartsOn: 1 }), -(WEEKS - 1))
     const hoursByWeek = new Map(boilerWeeks.map((w) => [w.start, w.hours]))
+    const expectedByWeek = new Map(expectedWeeks.map((w) => [w.start, w.hours]))
     return Array.from({ length: WEEKS }, (_, i) => {
       const week = addWeeks(firstWeek, i)
-      const hours = hoursByWeek.get(format(week, "yyyy-MM-dd")) ?? 0
-      return { week: week.getTime(), hours: Math.round(hours * 10) / 10 }
+      const start = format(week, "yyyy-MM-dd")
+      const expected = expectedByWeek.get(start)
+      return {
+        week: week.getTime(),
+        hours: Math.round((hoursByWeek.get(start) ?? 0) * 10) / 10,
+        expected: expected == null ? null : Math.round(expected * 10) / 10,
+      }
     })
-  }, [boilerWeeks])
+  }, [boilerWeeks, expectedWeeks])
 
   const monthTicks = data
     .filter((w, i) => i > 0 && new Date(w.week).getMonth() !== new Date(data[i - 1].week).getMonth())
@@ -45,7 +77,7 @@ export function BoilerHoursChart({
 
   return (
     <ChartContainer config={chartConfig} className={className ?? "h-40 w-full"}>
-      <BarChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap={1}>
+      <ComposedChart data={data} margin={{ top: 8, right: 0, bottom: 0, left: 0 }} barCategoryGap={1}>
         <CartesianGrid vertical={false} strokeWidth={0.5} className="stroke-muted" />
         <XAxis
           dataKey="week"
@@ -76,7 +108,16 @@ export function BoilerHoursChart({
           }
         />
         <Bar dataKey="hours" fill="var(--color-hours)" isAnimationActive={false} />
-      </BarChart>
+        {expectedWeeks.length > 0 && (
+          <Line
+            dataKey="expected"
+            stroke="none"
+            dot={<ExpectedMark />}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+        )}
+      </ComposedChart>
     </ChartContainer>
   )
 }

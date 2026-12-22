@@ -1,12 +1,14 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import type { BoilerHours, Reading, TankConfig } from "@/lib/types";
+import type { BoilerHours, BoilerPeriod, Reading, TankConfig } from "@/lib/types";
 import {
   getBoilerHours,
+  getExpectedBoilerWeeks,
   getReadings,
   getTankConfig,
   syncBoilerHours,
+  syncOutdoorDays,
 } from "@/lib/actions";
 import { computeConsumptionStats, computePrediction } from "@/lib/predictions";
 import {
@@ -48,6 +50,7 @@ export default function DashboardPage() {
     resolution: "day",
     days: [],
   });
+  const [expectedWeeks, setExpectedWeeks] = useState<BoilerPeriod[]>([]);
   const [lastSyncAt, setLastSyncAt] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
 
@@ -70,7 +73,14 @@ export default function DashboardPage() {
       if (result.status === "error") console.warn("Netatmo sync:", result.error);
       if (result.added > 0) setBoilerHours(await getBoilerHours());
     }
-    load().then(sync);
+    async function loadExpected() {
+      setExpectedWeeks(await getExpectedBoilerWeeks());
+    }
+    loadExpected();
+    load().then(() => {
+      // Both feed the expected hours, so those are read when the two are done
+      Promise.all([sync(), syncOutdoorDays()]).then(loadExpected);
+    });
     // Refresh when the global "Add record" window saves a new reading.
     window.addEventListener(READINGS_CHANGED_EVENT, load);
     return () => window.removeEventListener(READINGS_CHANGED_EVENT, load);
@@ -244,6 +254,7 @@ export default function DashboardPage() {
         {boilerDays.length > 0 && (
           <HeatingBox
             weeks={boilerPeriods.weeks}
+            expectedWeeks={expectedWeeks}
             months={boilerPeriods.months}
             boiler={boiler}
             intervalUse={intervalUse}
