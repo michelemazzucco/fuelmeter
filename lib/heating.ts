@@ -262,7 +262,7 @@ export function aggregateBoilerDays(days: BoilerDay[]) {
 }
 
 /**
- * Totals for anonymous viewers. The week in progress is left out: its total
+ * Totals for the MCP, whose key travels in the URL. The week in progress is left out: its total
  * grows with every sync, so watching it would show day by day whether anyone
  * is heating the house. `today` is `yyyy-MM-dd` in the home timezone.
  */
@@ -272,7 +272,7 @@ export function publicBoilerHours(days: BoilerDay[], today: string) {
 }
 
 /**
- * Daily input for the model. Anonymous viewers only have weekly totals, so each
+ * Daily input for the model. The MCP only has weekly totals, so each
  * week is spread evenly over its first `days` days (the current week has data
  * only up to today).
  */

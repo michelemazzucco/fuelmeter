@@ -3,7 +3,6 @@
 import { cookies } from "next/headers"
 import { db } from "./db"
 import type { BoilerDay, BoilerHours, BoilerSyncStatus, Reading, TankConfig } from "./types"
-import { publicBoilerHours } from "./heating"
 import { mapConfig, mapReading, type Row } from "./rows"
 import { fetchBoilerDays, getAuthRow, isNetatmoConfigured } from "./netatmo"
 import {
@@ -147,10 +146,14 @@ const RETRY_INTERVAL_MS = 30 * 60 * 1000
 const REFETCH_DAYS = 2
 
 /**
+ * Empty for anonymous visitors: a week with almost no heating in winter shows
+ * that nobody is home.
+ *
  * Never throws: a database without the boiler tables (not yet migrated) must
  * not keep the dashboard from loading.
  */
 export async function getBoilerHours(): Promise<BoilerHours> {
+  if (!(await isAuthenticated())) return { resolution: "day", days: [] }
   let days: BoilerDay[]
   try {
     const result = await db.execute(
@@ -164,18 +167,7 @@ export async function getBoilerHours(): Promise<BoilerHours> {
     console.error("Reading boiler_daily failed — run pnpm db:migrate?", e)
     days = []
   }
-  if (await isAuthenticated()) return { resolution: "day", days }
-  return { resolution: "week", ...publicBoilerHours(days, await homeToday()) }
-}
-
-async function homeToday(): Promise<string> {
-  let timezone = "UTC"
-  try {
-    timezone = (await getAuthRow())?.timezone ?? timezone
-  } catch {
-    // No netatmo_auth table yet: UTC is close enough to find the current week
-  }
-  return new Intl.DateTimeFormat("en-CA", { timeZone: timezone }).format(new Date())
+  return { resolution: "day", days }
 }
 
 /**

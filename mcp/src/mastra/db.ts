@@ -27,7 +27,7 @@ export async function loadConfig(): Promise<TankConfig> {
 }
 
 /**
- * The same weekly view an anonymous dashboard viewer gets, never daily values:
+ * Weekly totals, never the daily values of the logged-in dashboard:
  * those show when the house is empty, and the MCP key travels in a URL.
  * Empty when Netatmo was never set up and the table does not exist yet.
  */

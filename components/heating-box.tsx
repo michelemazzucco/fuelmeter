@@ -33,7 +33,7 @@ export function HeatingBox({
   const thisPeriod = monthOf(months, today)
   const thisMonth = thisPeriod?.hours ?? null
   // Monthly totals only, so last year's month is prorated to the days this
-  // month has data for (anonymous totals stop at the last finished week)
+  // month has data for
   const lastYearDate = new Date(today.getFullYear() - 1, today.getMonth(), 1)
   const lastYearMonth = monthOf(months, lastYearDate)?.hours ?? null
   const lastYear =
